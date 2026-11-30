@@ -1,0 +1,39 @@
+name: Homework 3 - testRigor Smoke Tests
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  testrigor-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run testRigor Test Suite and wait for results
+        run: |
+          curl -X POST \
+            -H 'Content-type: application/json' \
+            -H "auth-token: ${{ secrets.TESTRIGOR_TOKEN }}" \
+            --data '{"forceCancelPreviousTesting":true}' \
+            https://testrigor.com
+
+          sleep 10
+
+          while true
+          do
+            echo "Checking run status..."
+            response=$(curl -i -o - -s -X GET "https://testrigor.com" -H "auth-token: ${{ secrets.TESTRIGOR_TOKEN }}")
+            code=$(echo "$response" | grep HTTP | awk '{print $2}')
+            body=$(echo "$response" | sed -n '/^{/,/}/p')
+            echo "Status code: $code"
+            echo "Response: $body"
+            if [ "$code" != "227" ] && [ "$code" != "228" ]; then
+              break
+            fi
+            sleep 10
+          done
+
+          if [ "$code" != "200" ]; then
+            echo "Tests failed with status code $code"
+            exit 1
+          fi
